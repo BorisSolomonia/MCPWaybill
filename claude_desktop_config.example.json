@@ -1,0 +1,22 @@
+{
+  "mcpServers": {
+    "rs-waybill": {
+      "command": "node",
+      "args": [
+        "C:\\Users\\Boris\\Dell\\Projects\\APPS\\MCPWaybill\\dist\\index.js"
+      ],
+      "env": {
+        "RS_SERVICE_USER": "4053098841:405309884",
+        "RS_SERVICE_PASSWORD": "YOUR_PASSWORD_HERE"
+      }
+    }
+  }
+}
+
+// Optional environment variables (all have sensible defaults):
+// "LOG_LEVEL": "info"              - Logging level: error, warn, info, debug (default: info)
+// "LOG_FILE": "logs/mcp-server.log" - Log file path (default: logs/mcp-server.log)
+// "API_TIMEOUT": "30000"            - API timeout in ms (default: 30000)
+// "API_RETRIES": "3"                - Number of retries (default: 3)
+
+// NOTE: Console logging is ALWAYS disabled for MCP servers (stdio is for JSON protocol)
