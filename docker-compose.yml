@@ -1,0 +1,22 @@
+version: '3.8'
+
+services:
+  rs-waybill-mcp:
+    build: .
+    container_name: rs-waybill-mcp
+    environment:
+      - RS_SERVICE_USER=${RS_SERVICE_USER}
+      - RS_SERVICE_PASSWORD=${RS_SERVICE_PASSWORD}
+      - LOG_LEVEL=${LOG_LEVEL:-info}
+      - NODE_ENV=production
+    volumes:
+      - ./logs:/app/logs
+    stdin_open: true
+    tty: true
+    restart: unless-stopped
+    networks:
+      - mcp-network
+
+networks:
+  mcp-network:
+    driver: bridge

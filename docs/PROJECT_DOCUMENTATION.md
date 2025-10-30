@@ -142,43 +142,37 @@ MCPWaybill/
 **Purpose:** Entry point that exposes tools to Claude Desktop via MCP protocol.
 
 **Key Responsibilities:**
-- Initialize MCP server
-- Register tools (get_waybills, get_dictionaries, lookup_tin)
-- Handle tool requests from Claude
-- Return results in MCP format
+- Initialize the MCP server and SOAP client
+- Expose the `waybill_service_assistant` tool
+- Guide Claude through a friendly service-selection dialog
+- Execute the correct SOAP call once all inputs are collected
 
 **Code Structure:**
 ```typescript
-// Initialize server
-const server = new Server({
-  name: 'rs-waybill-mcp',
-  version: '1.0.0'
-}, {
-  capabilities: {
-    tools: {}
-  }
-});
+// Create the conversational tool
+const features = getFeaturesConfig(config);
+const assistant = createServiceAssistantTool(features);
 
-// Register tools
+// Advertise it to Claude
 server.setRequestHandler(ListToolsRequestSchema, async () => ({
-  tools: [
-    {
-      name: 'rs_get_waybills',
-      description: 'Get waybills from RS.ge for a date range',
-      inputSchema: { /* Zod schema */ }
-    },
-    // ... other tools
-  ]
+  tools: [assistant.tool],
 }));
 
 // Handle tool calls
 server.setRequestHandler(CallToolRequestSchema, async (request) => {
-  const { name, arguments: args } = request.params;
-
-  if (name === 'rs_get_waybills') {
-    return await getWaybillsTool(args);
+  if (request.params.name !== 'waybill_service_assistant') {
+    throw new Error('Unknown tool');
   }
-  // ... other tools
+
+  const answer = await executeServiceAssistant(
+    soapClient,
+    request.params.arguments,
+    assistant.metadata
+  );
+
+  return {
+    content: [{ type: 'text', text: answer }],
+  };
 });
 ```
 

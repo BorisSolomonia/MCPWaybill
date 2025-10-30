@@ -32,16 +32,11 @@ import { formatErrorForUser } from './utils/error-handler.js';
 import { RsWaybillSoapClient } from './services/soap-client.js';
 
 // Import tools
-import { getWaybillsTool, executeGetWaybills } from './tools/get-waybills.js';
-import { lookupTinTool, executeLookupTin } from './tools/lookup-tin.js';
 import {
-  getWaybillTypesTool,
-  executeGetWaybillTypes,
-  getErrorCodesTool,
-  executeGetErrorCodes,
-  getAkcizCodesTool,
-  executeGetAkcizCodes,
-} from './tools/get-dictionaries.js';
+  createServiceAssistantTool,
+  executeServiceAssistant,
+  type FeatureFlags,
+} from './tools/service-assistant.js';
 
 /**
  * Main function - Initialize and start MCP server
@@ -69,7 +64,7 @@ async function main() {
     });
 
     // Get feature flags
-    const features = getFeaturesConfig(config) || {
+    const features = (getFeaturesConfig(config) || {
       getWaybills: true,
       saveWaybill: true,
       sendWaybill: true,
@@ -79,7 +74,9 @@ async function main() {
       getErrorCodes: true,
       getAkcizCodes: true,
       getNameFromTin: true,
-    };
+    }) as FeatureFlags;
+
+    const serviceAssistant = createServiceAssistantTool(features);
 
     // Create SOAP client
     const soapClient = new RsWaybillSoapClient(config.api, credentials);
@@ -110,25 +107,7 @@ async function main() {
      * Handle: List available tools
      */
     server.setRequestHandler(ListToolsRequestSchema, async () => {
-      const tools = [];
-
-      // Add tools based on feature flags
-      if (features.getWaybills) {
-        tools.push(getWaybillsTool);
-      }
-
-      if (features.getNameFromTin) {
-        tools.push(lookupTinTool);
-      }
-
-      if (features.getErrorCodes) {
-        tools.push(getWaybillTypesTool);
-        tools.push(getErrorCodesTool);
-      }
-
-      if (features.getAkcizCodes) {
-        tools.push(getAkcizCodesTool);
-      }
+      const tools = [serviceAssistant.tool];
 
       logger.debug('Listed tools', { count: tools.length });
       return { tools };
@@ -146,39 +125,17 @@ async function main() {
         let result: string;
 
         switch (name) {
+          case 'waybill_service_assistant':
+            result = await executeServiceAssistant(soapClient, args, serviceAssistant.metadata);
+            break;
+
           case 'get_waybills':
-            if (!features.getWaybills) {
-              throw new Error('get_waybills tool is disabled');
-            }
-            result = await executeGetWaybills(soapClient, args);
-            break;
-
           case 'lookup_tin':
-            if (!features.getNameFromTin) {
-              throw new Error('lookup_tin tool is disabled');
-            }
-            result = await executeLookupTin(soapClient, args);
-            break;
-
           case 'get_waybill_types':
-            if (!features.getErrorCodes) {
-              throw new Error('get_waybill_types tool is disabled');
-            }
-            result = await executeGetWaybillTypes(soapClient);
-            break;
-
           case 'get_error_codes':
-            if (!features.getErrorCodes) {
-              throw new Error('get_error_codes tool is disabled');
-            }
-            result = await executeGetErrorCodes(soapClient);
-            break;
-
           case 'get_akciz_codes':
-            if (!features.getAkcizCodes) {
-              throw new Error('get_akciz_codes tool is disabled');
-            }
-            result = await executeGetAkcizCodes(soapClient, args);
+            result =
+              'Please call waybill_service_assistant instead. It will ask the user to pick the job and gather all needed details.';
             break;
 
           default:

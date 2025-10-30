@@ -8,6 +8,7 @@ import { z } from 'zod';
 import type { RsWaybillSoapClient } from '../services/soap-client.js';
 import { getLogger } from '../utils/logger.js';
 import { formatErrorForUser } from '../utils/error-handler.js';
+import { analyzeWaybills, formatAnalytics, formatWaybillDetails } from '../utils/waybill-analytics.js';
 
 /**
  * Input schema for get_waybills tool
@@ -22,6 +23,14 @@ export const GetWaybillsInputSchema = z.object({
   buyer_tin: z.string()
     .optional()
     .describe('Optional: Filter by buyer TIN (tax identification number)'),
+  include_details: z.boolean()
+    .optional()
+    .default(false)
+    .describe('Optional: Include detailed waybill list (default: false, returns only analytics)'),
+  detail_limit: z.number()
+    .optional()
+    .default(10)
+    .describe('Optional: Maximum number of detailed waybills to show (default: 10)'),
 });
 
 export type GetWaybillsInput = z.infer<typeof GetWaybillsInputSchema>;
@@ -32,8 +41,10 @@ export type GetWaybillsInput = z.infer<typeof GetWaybillsInputSchema>;
 export const getWaybillsTool = {
   name: 'get_waybills',
   description:
-    'Get waybills from RS.ge for a specific date range. Returns all waybills ' +
-    'created within the specified dates. Can optionally filter by buyer TIN.',
+    'Get waybills from RS.ge for a specific date range with comprehensive analytics. ' +
+    'Returns pre-calculated summaries including: totals, status breakdown, type breakdown, ' +
+    'top buyers, driver statistics, vehicle statistics, and daily breakdown. ' +
+    'Optionally includes detailed waybill list. This saves Claude from having to calculate analytics.',
   inputSchema: {
     type: 'object' as const,
     properties: {
@@ -50,6 +61,16 @@ export const getWaybillsTool = {
       buyer_tin: {
         type: 'string',
         description: 'Optional: Filter by buyer TIN (tax identification number)',
+      },
+      include_details: {
+        type: 'boolean',
+        description: 'Optional: Include detailed waybill list (default: false, returns only analytics)',
+        default: false,
+      },
+      detail_limit: {
+        type: 'number',
+        description: 'Optional: Maximum number of detailed waybills to show (default: 10)',
+        default: 10,
       },
     },
     required: ['start_date', 'end_date'],
@@ -84,37 +105,26 @@ export async function executeGetWaybills(
 
     logger.info(`Retrieved ${waybills.length} waybills`);
 
-    // Format response for Claude
+    // Handle empty results
     if (waybills.length === 0) {
       return `No waybills found for date range ${validated.start_date} to ${validated.end_date}` +
         (validated.buyer_tin ? ` with buyer TIN ${validated.buyer_tin}` : '');
     }
 
-    let response = `Found ${waybills.length} waybill(s) for ${validated.start_date} to ${validated.end_date}\n\n`;
+    // Generate analytics
+    const analytics = analyzeWaybills(waybills, validated.start_date, validated.end_date);
+    const analyticsText = formatAnalytics(analytics);
 
-    waybills.forEach((wb, index) => {
-      response += `${index + 1}. Waybill #${wb.ID}\n`;
-      response += `   Type: ${wb.TYPE}\n`;
-      response += `   Buyer: ${wb.BUYER_TIN}${wb.BUYER_NAME ? ` (${wb.BUYER_NAME})` : ''}\n`;
+    // Build response
+    let response = analyticsText;
 
-      if (wb.SELLER_TIN) {
-        response += `   Seller: ${wb.SELLER_TIN}\n`;
-      }
-
-      response += `   Status: ${wb.STATUS}\n`;
-      response += `   Amount: ${wb.FULL_AMOUNT}\n`;
-      response += `   Date: ${wb.CREATE_DATE || wb.BEGIN_DATE}\n`;
-
-      if (wb.CAR_NUMBER) {
-        response += `   Car: ${wb.CAR_NUMBER}\n`;
-      }
-
-      if (wb.END_ADDRESS) {
-        response += `   Delivery: ${wb.END_ADDRESS}\n`;
-      }
-
-      response += '\n';
-    });
+    // Optionally include detailed waybill list
+    if (validated.include_details) {
+      const detailsText = formatWaybillDetails(waybills, validated.detail_limit || 10);
+      response += '\n' + detailsText;
+    } else {
+      response += '\n\n💡 Tip: Use include_details=true to see individual waybill details';
+    }
 
     return response;
 

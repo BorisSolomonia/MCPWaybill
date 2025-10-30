@@ -24,6 +24,62 @@
 
 ## 🚀 Quick Start
 
+### Option 1: Windows Installer (Easiest - Recommended)
+
+**One-Click Installation for Windows:**
+
+1. Download: **RS-Waybill-MCP-Setup.exe** (1.98 MB)
+2. Double-click the installer
+3. Follow the wizard (enter credentials, click Next)
+4. Done!
+
+The installer automatically:
+- ✅ Installs Docker Desktop (if needed)
+- ✅ Installs Claude Desktop (if needed)
+- ✅ Configures credentials via GUI
+- ✅ Builds and starts the Docker container
+- ✅ Configures Claude Desktop
+- ✅ Creates Start Menu shortcuts
+- ✅ Provides proper uninstaller
+
+**Total time: 5-10 minutes**
+
+📖 **See [INSTALLER_GUIDE.md](INSTALLER_GUIDE.md) for detailed instructions**
+
+---
+
+### Option 2: Script-Based Installation (Mac/Linux/Windows)
+
+**For Mac/Linux users or manual Windows installation:**
+
+**Step 1: Download and extract this project**
+
+**Step 2: Run the installer**
+
+```powershell
+# Windows (PowerShell)
+powershell -ExecutionPolicy Bypass -File install.ps1
+
+# Mac/Linux
+chmod +x install.sh
+./install.sh
+```
+
+**That's it!** The installer automatically:
+- ✅ Installs Docker Desktop (if needed)
+- ✅ Installs Claude Desktop (if needed)
+- ✅ Prompts for RS.ge credentials
+- ✅ Builds and starts the Docker container
+- ✅ Configures Claude Desktop
+
+**Total time: 5-10 minutes**
+
+See [INSTALL_GUIDE.md](INSTALL_GUIDE.md) for detailed instructions.
+
+---
+
+### Manual Installation (For Developers)
+
 ```bash
 # 1. Install dependencies
 npm install
@@ -60,6 +116,7 @@ npm run build
 ## ✨ Features
 
 - ✅ **Natural Language Interface** - Query waybills through Claude chat
+- ✅ **Friendly Service Picker** - Every session starts with a child-friendly question that helps users pick the right SOAP action
 - ✅ **Date Range Queries** - Get waybills for specific periods
 - ✅ **TIN Lookup** - Get company names from Tax IDs
 - ✅ **Dictionaries** - Access error codes, akciz codes, waybill types
@@ -85,13 +142,38 @@ Comprehensive guides in the `docs/` folder:
 
 ## 📦 Installation
 
-### Prerequisites
+### Option 1: Automated Docker Installation (Recommended)
 
+**Prerequisites:** Just an internet connection (Docker and Claude Desktop installed automatically)
+
+**Installation:**
+```powershell
+# Windows
+powershell -ExecutionPolicy Bypass -File install.ps1
+
+# Mac/Linux
+chmod +x install.sh && ./install.sh
+```
+
+**Benefits:**
+- ✅ Automatic prerequisite installation
+- ✅ Isolated Docker environment
+- ✅ No Node.js version conflicts
+- ✅ Easy updates and management
+- ✅ Works consistently across all platforms
+
+See **[INSTALL_GUIDE.md](INSTALL_GUIDE.md)** for complete instructions.
+
+---
+
+### Option 2: Manual Installation (For Development)
+
+**Prerequisites:**
 - **Node.js** 18+ ([Download](https://nodejs.org/))
 - **Claude Desktop** ([Download](https://claude.ai/download))
 - **RS.ge Credentials** - Service user and password
 
-### Setup Steps
+**Setup Steps:**
 
 1. **Get the Code**
    ```bash
@@ -129,7 +211,7 @@ Comprehensive guides in the `docs/` folder:
        "rs-waybill": {
          "command": "node",
          "args": [
-           "C:\absolute\path\to\MCPWaybill\dist\index.js"
+           "C:\\absolute\\path\\to\\MCPWaybill\\dist\\index.js"
          ]
        }
      }
@@ -139,6 +221,29 @@ Comprehensive guides in the `docs/` folder:
    **⚠️ Important:** Use absolute paths!
 
 6. **Restart Claude Desktop** (quit completely, then restart)
+
+---
+
+### Option 3: Docker Installation (Manual)
+
+```bash
+# Build and start with Docker Compose
+docker-compose up -d
+
+# Configure Claude Desktop to use Docker
+# Edit claude_desktop_config.json:
+{
+  "mcpServers": {
+    "rs-waybill": {
+      "command": "docker",
+      "args": ["exec", "-i", "rs-waybill-mcp", "node", "dist/index.js"]
+    }
+  }
+}
+
+# View logs
+docker logs rs-waybill-mcp -f
+```
 
 ---
 
@@ -176,37 +281,66 @@ Edit `config/config.json` for advanced settings:
 
 ## 💬 Usage Examples
 
-### Get Waybills
+### Friendly Service Selection Comes First
 ```
-User: Show me waybills from October 19-21, 2025
+User: I need help with my waybills.
 
-Claude: I'll retrieve those waybills for you.
-[Uses rs_get_waybills tool]
+Claude: Hi there! I am your RS helper bot. Which job do you want me to do?
+- Show my waybills for some days
+- Find a company name using its tax number
+- Send a waybill to RS.ge
+- Close a waybill after delivery
+- Confirm that the goods arrived
+- Reject a waybill
+- Show RS.ge error explanations
+- Show all waybill types
+- Search excise (akciz) codes
+Please pick one of these. Just repeat the sentence that fits best.
 
-Found 61 waybills:
-- October 19: 12 waybills
-- October 20: 32 waybills
-- October 21: 17 waybills
-...
-```
-
-### Lookup Company
-```
-User: What company has TIN 405309884?
-
-Claude: [Uses rs_lookup_tin tool]
-Company: შპს თეისთი
+User: Show my waybills for some days.
 ```
 
-### Get Error Codes
+### Example: Show Waybills
 ```
-User: Show me RS.ge error codes
+Claude: To show your waybills I still need a bit more info:
+- What day do we start from? Please say it like 2025-10-21.
+- What is the last day? Please say it like 2025-10-23.
+Please tell me the answers in plain words.
 
-Claude: [Uses rs_get_error_codes tool]
-Error codes:
-- -1072: Date range issue
-- -101: Missing seller_un_id
-...
+User: Start on 2025-10-19 and end on 2025-10-21.
+
+Claude: [Uses waybill_service_assistant]
+
+Found 61 waybills with full analytics...
+```
+
+### Example: Send a Waybill
+```
+User: Send waybill 123456.
+
+Claude: Hi there! I am your RS helper bot. Which job do you want me to do?
+- Show my waybills for some days
+- Find a company name using its tax number
+- Send a waybill to RS.ge
+- Close a waybill after delivery
+- Confirm that the goods arrived
+- Reject a waybill
+- Show RS.ge error explanations
+- Show all waybill types
+- Search excise (akciz) codes
+Please pick one of these. Just repeat the sentence that fits best.
+
+User: Send a waybill to RS.ge.
+
+Claude: To send a waybill to RS.ge I still need a bit more info:
+- What is the waybill ID number?
+Please tell me the answers in plain words.
+
+User: The ID is 123456.
+
+Claude: [Uses waybill_service_assistant]
+
+Waybill 123456 has been sent. Server response: Success.
 ```
 
 ---
